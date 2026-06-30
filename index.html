@@ -1,0 +1,489 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Foxy English Quest 3D</title>
+    <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@600;800&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --primary: #FF7619;
+            --secondary: #2EC4B6;
+            --glass: rgba(255, 255, 255, 0.9);
+        }
+        body, html {
+            margin: 0; padding: 0; width: 100%; height: 100%;
+            overflow: hidden; font-family: 'Montserrat', sans-serif;
+            background: #111; touch-action: none; user-select: none;
+        }
+        #game-canvas { width: 100%; height: 100%; display: block; }
+
+        /* Верхняя панель задач */
+        .task-panel {
+            position: absolute; top: 20px; left: 50%; transform: translateX(-50%);
+            background: var(--glass); backdrop-filter: blur(10px);
+            padding: 15px 30px; border-radius: 20px; box-shadow: 0 10px 30px rgba(0,0,0,0.15);
+            text-align: center; width: 80%; max-width: 600px; z-index: 10;
+            border: 2px solid var(--primary);
+        }
+        .task-panel h2 { margin: 0; font-size: 14px; color: var(--primary); text-transform: uppercase; letter-spacing: 1px; }
+        .task-panel p { margin: 5px 0 0 0; font-size: 18px; color: #222; font-weight: 800; }
+
+        /* HUD */
+        .hud-left {
+            position: absolute; top: 20px; left: 20px; z-index: 10;
+            background: var(--glass); padding: 10px 20px; border-radius: 15px;
+            display: flex; align-items: center; gap: 12px; font-weight: 800;
+        }
+        .avatar { width: 40px; height: 40px; border-radius: 50%; background: url('image_2.png') center/cover; border: 2px solid var(--primary); }
+        
+        .hud-right { position: absolute; top: 20px; right: 20px; z-index: 10; }
+        .btn-album {
+            background: var(--primary); color: white; border: none; padding: 12px 24px;
+            border-radius: 15px; font-weight: 800; cursor: pointer; box-shadow: 0 5px 15px rgba(255,118,25,0.3);
+        }
+
+        /* Окно победы */
+        .modal {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0,0,0,0.7); display: none; justify-content: center;
+            align-items: center; z-index: 100; backdrop-filter: blur(5px);
+        }
+        .win-box {
+            background: white; padding: 40px; border-radius: 30px; text-align: center;
+            box-shadow: 0 20px 50px rgba(0,0,0,0.3); max-width: 400px; width: 85%;
+            animation: scaleIn 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+        }
+        @keyframes scaleIn { from { transform: scale(0.8); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+        .win-box h1 { color: #2ecc71; margin-top: 0; font-size: 32px; font-weight: 800; }
+        .win-box p { font-size: 18px; color: #333; margin: 15px 0 25px; }
+        .btn-next {
+            background: var(--primary); color: white; border: none; padding: 15px 35px;
+            border-radius: 15px; font-weight: 800; font-size: 18px; cursor: pointer; width: 100%;
+        }
+
+        /* Альбом */
+        #album-modal { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: #f4f6f8; z-index: 200; display: none; flex-direction: column; }
+        .album-header { padding: 20px; display: flex; justify-content: space-between; align-items: center; background: white; box-shadow: 0 2px 10px rgba(0,0,0,0.05); }
+        .album-header h1 { margin: 0; font-size: 22px; font-weight: 800; }
+        .grid { flex-grow: 1; overflow-y: auto; display: grid; grid-template-columns: repeat(auto-fill, minmax(85px, 1fr)); gap: 15px; padding: 25px; }
+        .card { aspect-ratio: 1/1.3; background: #e0e4e8; border-radius: 16px; display: flex; align-items: center; justify-content: center; font-size: 11px; color: #a0a6b0; border: 2px dashed #bdc3c7; font-weight: 600; text-align: center; }
+        .card.active { background: url('image.png') center/cover; border: 3px solid var(--primary); color: white; font-weight: 800; text-shadow: 0 2px 4px rgba(0,0,0,0.8); box-shadow: 0 4px 12px rgba(0,0,0,0.15); }
+
+        /* Мобильный джойстик */
+        #joy-container { position: absolute; bottom: 40px; left: 40px; width: 110px; height: 110px; background: rgba(255,255,255,0.2); border-radius: 50%; z-index: 50; display: none; backdrop-filter: blur(5px); box-shadow: 0 4px 15px rgba(0,0,0,0.1); }
+        #joy-stick { position: absolute; top: 50%; left: 50%; width: 45px; height: 45px; background: white; border-radius: 50%; transform: translate(-50%, -50%); box-shadow: 0 4px 10px rgba(0,0,0,0.3); }
+        @media (max-width: 768px) { #joy-container { display: block; } }
+    </style>
+</head>
+<body>
+
+    <div class="hud-left">
+        <div class="avatar"></div>
+        <div id="hud-level-text">LVL 1</div>
+    </div>
+
+    <div class="hud-right">
+        <button class="btn-album" onclick="openAlbum()">АЛЬБОМ</button>
+    </div>
+
+    <div class="task-panel">
+        <h2 id="task-level-title">Уровень 1</h2>
+        <p id="task-desc">Загрузка задания...</p>
+    </div>
+
+    <div id="joy-container"><div id="joy-stick"></div></div>
+
+    <!-- Окно победы -->
+    <div class="modal" id="win-modal">
+        <div class="win-box">
+            <h1>ПРАВИЛЬНО! 🎉</h1>
+            <p id="win-chest-text">Вы получили новую карточку Фокси!</p>
+            <button class="btn-next" onclick="nextLevel()">СЛЕДУЮЩИЙ УРОВЕНЬ</button>
+        </div>
+    </div>
+
+    <!-- Альбом -->
+    <div id="album-modal">
+        <div class="album-header">
+            <h1>Карточки Фокси</h1>
+            <button class="btn-album" style="background:#555" onclick="closeAlbum()">ЗАКРЫТЬ</button>
+        </div>
+        <div class="grid" id="card-grid"></div>
+    </div>
+
+    <canvas id="game-canvas"></canvas>
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+
+    <script>
+        // База данных квестов на 100 уровней
+        const poolWords = [
+            { english: "Fox", russian: "Лиса" }, { english: "Apple", russian: "Яблоко" },
+            { english: "Tree", russian: "Дерево" }, { english: "Book", russian: "Книга" },
+            { english: "Water", russian: "Вода" }, { english: "House", russian: "Дом" },
+            { english: "Sun", russian: "Солнце" }, { english: "Cat", russian: "Кот" },
+            { english: "Dog", russian: "Собака" }, { english: "Moon", russian: "Луна" }
+        ];
+        
+        const poolGrammar = [
+            { sentence: "I ___ a fox", correct: "am" },
+            { sentence: "He ___ English", correct: "speaks" },
+            { sentence: "They ___ to the forest yesterday", correct: "went" },
+            { sentence: "She ___ got a big apple", correct: "has" },
+            { sentence: "We ___ learning right now", correct: "are" }
+        ];
+
+        const levels = [];
+        for (let i = 1; i <= 100; i++) {
+            if (i <= 40) {
+                let pair = poolWords[(i - 1) % poolWords.length];
+                levels.push({
+                    id: i,
+                    taskText: `Найди тотем, переводящий слово "${pair.english}"`,
+                    targetValue: pair.russian
+                });
+            } else if (i <= 80) {
+                let pair = poolGrammar[(i - 41) % poolGrammar.length];
+                levels.push({
+                    id: i,
+                    taskText: `Найди правильное слово для: "${pair.sentence}"`,
+                    targetValue: pair.correct
+                });
+            } else {
+                levels.push({
+                    id: i,
+                    taskText: `Мастер-уровень ${i}: Найди верный перевод: "I'll be back"`,
+                    targetValue: "Я вернусь"
+                });
+            }
+        }
+
+        // Состояние игры
+        let currentLevel = localStorage.getItem('foxy_lvl_v2') ? parseInt(localStorage.getItem('foxy_lvl_v2')) : 1;
+        let collectedCards = JSON.parse(localStorage.getItem('foxy_cards_v2')) || [];
+        let joystickActive = false;
+        let moveVec = new THREE.Vector3();
+        let targets = [];
+
+        // Инициализация сцены Three.js
+        const scene = new THREE.Scene();
+        scene.background = new THREE.Color(0xbce6ff); // Атмосферное небо
+        scene.fog = new THREE.FogExp2(0xbce6ff, 0.02);
+
+        const camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 1000);
+        const renderer = new THREE.WebGLRenderer({ canvas: document.getElementById('game-canvas'), antialias: true });
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.shadowMap.enabled = true;
+
+        // Свет
+        const hemiLight = new THREE.HemisphereLight(0xffffff, 0x444444, 0.6);
+        scene.add(hemiLight);
+        const dirLight = new THREE.DirectionalLight(0xffffff, 0.8);
+        dirLight.position.set(20, 40, 20);
+        dirLight.castShadow = true;
+        scene.add(dirLight);
+
+        // Земля (проработанная поляна)
+        const groundGeo = new THREE.PlaneGeometry(200, 200);
+        const groundMat = new THREE.MeshStandardMaterial({ color: 0x5bb343, roughness: 0.9 });
+        const ground = new THREE.Mesh(groundGeo, groundMat);
+        ground.rotation.x = -Math.PI / 2;
+        ground.receiveShadow = true;
+        scene.add(ground);
+
+        // Окружение (Деревья, камни)
+        for (let i = 0; i < 45; i++) {
+            createEnvironmentAsset();
+        }
+
+        function createEnvironmentAsset() {
+            const group = new THREE.Group();
+            const isRock = Math.random() > 0.7;
+
+            if (isRock) {
+                const rockGeo = new THREE.DodecahedronGeometry(Math.random() * 0.6 + 0.4);
+                const rockMat = new THREE.MeshStandardMaterial({ color: 0x888888, roughness: 0.9 });
+                const rock = new THREE.Mesh(rockGeo, rockMat);
+                rock.position.y = 0.2;
+                group.add(rock);
+            } else {
+                const trunkGeo = new THREE.CylinderGeometry(0.15, 0.25, 1.5, 5);
+                const trunkMat = new THREE.MeshStandardMaterial({ color: 0x5c4033 });
+                const trunk = new THREE.Mesh(trunkGeo, trunkMat);
+                trunk.position.y = 0.75;
+                
+                const leafGeo = new THREE.ConeGeometry(1.2, 2.5, 5);
+                const leafMat = new THREE.MeshStandardMaterial({ color: 0x2e6f40, roughness: 0.8 });
+                const leaves = new THREE.Mesh(leafGeo, leafMat);
+                leaves.position.y = 2.5;
+
+                group.add(trunk, leaves);
+            }
+
+            group.position.set(Math.random() * 120 - 60, 0, Math.random() * 120 - 60);
+            if(group.position.length() > 8) scene.add(group);
+        }
+
+        // --- СОЗДАНИЕ ДЕТАЛИЗИРОВАННОГО ЛИСЕНКА ФОКСИ ---
+        const foxy = new THREE.Group();
+        const foxyMat = new THREE.MeshStandardMaterial({ color: 0xFF7619, roughness: 0.6 });
+        const whiteMat = new THREE.MeshStandardMaterial({ color: 0xFFFFFF, roughness: 0.6 });
+        const blackMat = new THREE.MeshStandardMaterial({ color: 0x111111 });
+
+        // Тело (вытянутое, анимационное)
+        const body = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.45, 1.1, 8), foxyMat);
+        body.rotation.x = Math.PI / 2;
+        body.position.y = 0.6;
+        foxy.add(body);
+
+        // Грудка (белый мех)
+        const chest = new THREE.Mesh(new THREE.SphereGeometry(0.38, 8, 8), whiteMat);
+        chest.position.set(0, 0.7, 0.4);
+        chest.scale.set(1, 1, 0.5);
+        foxy.add(chest);
+
+        // Голова
+        const head = new THREE.Mesh(new THREE.SphereGeometry(0.4, 8, 8), foxyMat);
+        head.position.set(0, 1.2, 0.45);
+        
+        // Мордочка (вытянутый носик)
+        const snout = new THREE.Mesh(new THREE.ConeGeometry(0.18, 0.4, 4), whiteMat);
+        snout.rotation.x = Math.PI / 2;
+        snout.position.set(0, -0.05, 0.4);
+        head.add(snout);
+
+        const noseTip = new THREE.Mesh(new THREE.SphereGeometry(0.06, 4, 4), blackMat);
+        noseTip.position.set(0, -0.05, 0.6);
+        head.add(noseTip);
+
+        // Большие ушки
+        const earL = new THREE.Mesh(new THREE.ConeGeometry(0.15, 0.4, 4), foxyMat);
+        earL.position.set(-0.25, 0.4, 0);
+        earL.rotation.z = 0.2;
+        const earR = new THREE.Mesh(new THREE.ConeGeometry(0.15, 0.4, 4), foxyMat);
+        earR.position.set(0.25, 0.4, 0);
+        earR.rotation.z = -0.2;
+        head.add(earL, earR);
+
+        foxy.add(head);
+
+        // Пушистый хвост с белым кончиком
+        const tailGroup = new THREE.Group();
+        const tailMain = new THREE.Mesh(new THREE.SphereGeometry(0.25, 8, 8), foxyMat);
+        tailMain.scale.set(1, 1, 2);
+        const tailTip = new THREE.Mesh(new THREE.SphereGeometry(0.16, 8, 8), whiteMat);
+        tailTip.position.z = 0.6;
+        tailGroup.add(tailMain, tailTip);
+        tailGroup.position.set(0, 0.7, -0.6);
+        tailGroup.rotation.x = -0.3;
+        foxy.add(tailGroup);
+
+        // Лапки
+        const legGeo = new THREE.CylinderGeometry(0.1, 0.08, 0.5, 6);
+        const frontL = new THREE.Mesh(legGeo, blackMat); frontL.position.set(-0.2, 0.25, 0.35);
+        const frontR = new THREE.Mesh(legGeo, blackMat); frontR.position.set(0.2, 0.25, 0.35);
+        const backL = new THREE.Mesh(legGeo, blackMat); backL.position.set(-0.2, 0.25, -0.35);
+        const backR = new THREE.Mesh(legGeo, blackMat); backR.position.set(0.2, 0.25, -0.35);
+        foxy.add(frontL, frontR, backL, backR);
+
+        scene.add(foxy);
+
+        // Камера
+        camera.position.set(0, 6, 9);
+
+        // Функция спавна вариантов ответов (Тотемов)
+        function spawnTargets() {
+            targets.forEach(t => scene.remove(t));
+            targets = [];
+
+            const currentQuest = levels[currentLevel - 1];
+            
+            // Собираем варианты ответов (1 правильный + 2 случайных ложных)
+            const variants = [currentQuest.targetValue];
+            while (variants.length < 3) {
+                let randomPair = poolWords[Math.floor(Math.random() * poolWords.length)];
+                let fake = randomPair.russian;
+                if (!variants.includes(fake) && fake !== currentQuest.targetValue) {
+                    variants.push(fake);
+                }
+            }
+            // Перемешиваем
+            variants.sort(() => Math.random() - 0.5);
+
+            // Генерируем 3 интерактивных тотема перед лисой
+            const positions = [new THREE.Vector3(-4, 0, -6), new THREE.Vector3(0, 0, -7), new THREE.Vector3(4, 0, -6)];
+            
+            variants.forEach((val, index) => {
+                const pillar = new THREE.Group();
+                
+                // Красивый кристаллический тотем
+                const geom = new THREE.CylinderGeometry(0.4, 0.5, 2, 6);
+                const mat = new THREE.MeshStandardMaterial({ color: 0x2EC4B6, metalness: 0.3, roughness: 0.2 });
+                const mesh = new THREE.Mesh(geom, mat);
+                mesh.position.y = 1;
+                mesh.castShadow = true;
+                pillar.add(mesh);
+
+                // Светящийся парящий самоцвет сверху
+                const gemGeom = new THREE.OctahedronGeometry(0.35);
+                const gemMat = new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0x2EC4B6, roughness: 0.1 });
+                const gem = new THREE.Mesh(gemGeom, gemMat);
+                gem.position.y = 2.4;
+                pillar.add(gem);
+
+                pillar.position.copy(positions[index]);
+                pillar.userData = { value: val, isCorrect: val === currentQuest.targetValue, gemRef: gem };
+                
+                scene.add(pillar);
+                targets.push(pillar);
+            });
+        }
+
+        // Логика UI
+        function updateGameProgress() {
+            const currentQuest = levels[currentLevel - 1];
+            document.getElementById('hud-level-text').innerText = `УРОВЕНЬ ${currentLevel}`;
+            document.getElementById('task-level-title').innerText = `Уровень ${currentLevel} из 100`;
+            document.getElementById('task-desc').innerText = currentQuest.taskText;
+            spawnTargets();
+        }
+
+        function checkCollisions() {
+            if (document.getElementById('win-modal').style.display === 'flex') return;
+
+            targets.forEach(t => {
+                if (foxy.position.distanceTo(t.position) < 1.3) {
+                    if (t.userData.isCorrect) {
+                        document.getElementById('win-modal').style.display = 'flex';
+                        if (!collectedCards.includes(currentLevel)) collectedCards.push(currentLevel);
+                        localStorage.setItem('foxy_cards_v2', JSON.stringify(collectedCards));
+                    } else {
+                        // Ошибся — отбрасываем назад
+                        foxy.position.z += 2;
+                    }
+                }
+            });
+        }
+
+        function nextLevel() {
+            document.getElementById('win-modal').style.display = 'none';
+            if (currentLevel < 100) {
+                currentLevel++;
+                localStorage.setItem('foxy_lvl_v2', currentLevel);
+            } else {
+                alert("Ура! Все 100 уровней пройдены!");
+            }
+            foxy.position.set(0, 0, 0);
+            updateGameProgress();
+        }
+
+        // Контроллеры ввода
+        const keys = {};
+        window.addEventListener('keydown', e => keys[e.code] = true);
+        window.addEventListener('keyup', e => keys[e.code] = false);
+
+        // Мобильный тач-джойстик
+        const joyContainer = document.getElementById('joy-container');
+        const joyStick = document.getElementById('joy-stick');
+        let touchStart = { x: 0, y: 0 };
+
+        window.addEventListener('touchstart', e => {
+            const t = e.touches[0];
+            if (t.clientX < window.innerWidth / 2) {
+                joystickActive = true;
+                touchStart = { x: t.clientX, y: t.clientY };
+                joyContainer.style.left = (touchStart.x - 55) + 'px';
+                joyContainer.style.bottom = (window.innerHeight - touchStart.y - 55) + 'px';
+            }
+        });
+
+        window.addEventListener('touchmove', e => {
+            if (!joystickActive) return;
+            const t = e.touches[0];
+            const dx = t.clientX - touchStart.x;
+            const dy = t.clientY - touchStart.y;
+            const dist = Math.min(Math.sqrt(dx*dx + dy*dy), 40);
+            const angle = Math.atan2(dy, dx);
+
+            joyStick.style.left = (50 + Math.cos(angle) * (dist / 40) * 25) + '%';
+            joyStick.style.top = (50 + Math.sin(angle) * (dist / 40) * 25) + '%';
+
+            moveVec.set(Math.cos(angle), 0, Math.sin(angle));
+        });
+
+        window.addEventListener('touchend', () => {
+            joystickActive = false;
+            joyStick.style.left = '50%'; joyStick.style.top = '50%';
+            moveVec.set(0, 0, 0);
+        });
+
+        // Коллекция карт
+        function openAlbum() {
+            const grid = document.getElementById('card-grid');
+            grid.innerHTML = '';
+            for (let i = 1; i <= 100; i++) {
+                const card = document.createElement('div');
+                const active = collectedCards.includes(i);
+                card.className = `card ${active ? 'active' : ''}`;
+                card.innerHTML = active ? `<span>#${i}<br>FOX CARD</span>` : `<span>?</span>`;
+                grid.appendChild(card);
+            }
+            document.getElementById('album-modal').style.display = 'flex';
+        }
+        function closeAlbum() { document.getElementById('album-modal').style.display = 'none'; }
+
+        // Игровой цикл анимации
+        function loop() {
+            requestAnimationFrame(loop);
+
+            let x = 0, z = 0;
+            if (keys['ArrowUp'] || keys['KeyW']) z = -1;
+            if (keys['ArrowDown'] || keys['KeyS']) z = 1;
+            if (keys['ArrowLeft'] || keys['KeyA']) x = -1;
+            if (keys['ArrowRight'] || keys['KeyD']) x = 1;
+
+            if (x !== 0 || z !== 0) {
+                foxy.position.x += x * 0.15;
+                foxy.position.z += z * 0.15;
+                foxy.rotation.y = Math.atan2(x, z);
+                // Плавная анимация ходьбы (покачивание)
+                foxy.position.y = Math.abs(Math.sin(Date.now() * 0.01)) * 0.15;
+            } else if (joystickActive) {
+                foxy.position.x += moveVec.x * 0.15;
+                foxy.position.z += moveVec.z * 0.15;
+                foxy.rotation.y = -Math.atan2(moveVec.z, moveVec.x) + Math.PI / 2;
+                foxy.position.y = Math.abs(Math.sin(Date.now() * 0.01)) * 0.15;
+            } else {
+                foxy.position.y = 0;
+            }
+
+            // Вращение парящих кристаллов на тотемах
+            targets.forEach(t => {
+                if (t.userData.gemRef) {
+                    t.userData.gemRef.rotation.y += 0.04;
+                    t.userData.gemRef.position.y = 2.4 + Math.sin(Date.now() * 0.003) * 0.1;
+                }
+            });
+
+            // Камера следит за лисой
+            const cameraTarget = new THREE.Vector3(foxy.position.x, foxy.position.y + 5, foxy.position.z + 8);
+            camera.position.lerp(cameraTarget, 0.1);
+            camera.lookAt(foxy.position);
+
+            checkCollisions();
+            renderer.render(scene, camera);
+        }
+
+        // Старт
+        updateGameProgress();
+        loop();
+
+        window.addEventListener('resize', () => {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        });
+    </script>
+</body>
+</html>
